@@ -1,0 +1,194 @@
+from datetime import datetime, timedelta
+import getpass
+
+# ---------------- DATA STORAGE ----------------
+class LibraryData:
+    def __init__(self):
+        self.users = {
+            "admin": {"password": "admin123", "role": "admin"},
+            "user": {"password": "user123", "role": "user"}
+        }
+        self.books = []
+        self.issued_records = []
+
+data = LibraryData()
+
+# ---------------- AUTH SYSTEM ----------------
+def authenticate():
+    username = input("Username: ")
+    password = getpass.getpass("Password: ")
+
+    user = data.users.get(username)
+
+    if user and user["password"] == password:
+        print("✔ Login successful\n")
+        return user["role"]
+    else:
+        print("✖ Invalid login\n")
+        return None
+
+# ---------------- BOOK MODULE ----------------
+def display_available_books():
+    available = [b for b in data.books if b["available"]]
+
+    if not available:
+        print("No books available")
+        return None
+
+    print("\nAvailable Books:")
+    for idx, book in enumerate(available, start=1):
+        print(f"{idx}. {book['title']} | {book['author']}")
+
+    choice = input("Select book number: ").strip()
+
+    if not choice.isdigit():
+        print("✖ Invalid selection")
+        return None
+
+    index = int(choice) - 1
+
+    if index < 0 or index >= len(available):
+        print("✖ Selection out of range")
+        return None
+
+    return available[index]
+
+# ---------------- ISSUE BOOK ----------------
+def issue_book():
+    book = display_available_books()
+
+    if not book:
+        return
+
+    today = datetime.today().date()
+    max_return = today + timedelta(days=15)
+
+    print(f"\nBook: {book['title']}")
+    print(f"Author: {book['author']} (auto-filled)")
+    print(f"Issue Date: {today}")
+    print(f"Default Return Date: {max_return}")
+
+    user_input = input("Enter custom return date (YYYY-MM-DD) or press Enter: ").strip()
+
+    if user_input:
+        try:
+            chosen_date = datetime.strptime(user_input, "%Y-%m-%d").date()
+            if chosen_date > max_return or chosen_date < today:
+                print("✖ Invalid return date")
+                return
+            return_date = chosen_date
+        except:
+            print("✖ Date format incorrect")
+            return
+    else:
+        return_date = max_return
+
+    remarks = input("Remarks (optional): ")
+
+    data.issued_records.append({
+        "book": book,
+        "issue_date": today,
+        "return_date": return_date
+    })
+
+    book["available"] = False
+
+    print("✔ Book issued successfully")
+
+# ---------------- RETURN BOOK ----------------
+def return_book():
+    title = input("Enter book title: ").strip()
+
+    for record in data.issued_records:
+        if record["book"]["title"].lower() == title.lower():
+
+            today = datetime.today().date()
+            due_date = record["return_date"]
+
+            delay = (today - due_date).days
+            fine = delay * 10 if delay > 0 else 0
+
+            print(f"Fine Amount: ₹{fine}")
+
+            if fine > 0:
+                confirm = input("Confirm fine payment? (yes/no): ").strip().lower()
+                if confirm != "yes":
+                    print("✖ Cannot proceed without payment")
+                    return
+
+            record["book"]["available"] = True
+            data.issued_records.remove(record)
+
+            print("✔ Book returned successfully")
+            return
+
+    print("✖ Record not found")
+
+# ---------------- ADMIN MODULE ----------------
+def add_book():
+    category = input("Select type (book/movie) [default: book]: ").strip().lower()
+
+    if category == "":
+        category = "book"
+
+    title = input("Enter title: ").strip()
+    author = input("Enter author: ").strip()
+
+    if not title or not author:
+        print("✖ All fields are mandatory")
+        return
+
+    data.books.append({
+        "title": title,
+        "author": author,
+        "type": category,
+        "available": True,
+        "serial": len(data.books) + 1
+    })
+
+    print("✔ Book added successfully")
+
+# ---------------- MAIN MENU ----------------
+def menu(role):
+    while True:
+        print("\n===== MENU =====")
+        print("1. View Books")
+        print("2. Issue Book")
+        print("3. Return Book")
+
+        if role == "admin":
+            print("4. Add Book")
+
+        print("0. Exit")
+
+        choice = input("Choice: ").strip()
+
+        if choice == "1":
+            display_available_books()
+        elif choice == "2":
+            issue_book()
+        elif choice == "3":
+            return_book()
+        elif choice == "4" and role == "admin":
+            add_book()
+        elif choice == "0":
+            print("Exiting system...")
+            break
+        else:
+            print("✖ Invalid option")
+
+# ---------------- INITIAL DATA ----------------
+def seed_books():
+    data.books.extend([
+        {"title": "Operating Systems", "author": "Galvin", "type": "book", "available": True, "serial": 1},
+        {"title": "Computer Networks", "author": "Tanenbaum", "type": "book", "available": True, "serial": 2}
+    ])
+
+# ---------------- RUN SYSTEM ----------------
+def run():
+    seed_books()
+    role = authenticate()
+    if role:
+        menu(role)
+
+run()
